@@ -64,7 +64,8 @@
 ```
 ## AdGuard DNS-Over-HTTPS
 ### Configuration file description
-> This profile will change your device DNS configuration when connect to cellular and specify wireless network.<br>
+> Use AdGuard DNS over HTTPS on cellular networks, with backup AdGuard IPv4/IPv6 DNS configuration.<br>
+> When connecting to Wi-Fi or Ethernet, use network default DNS configuration.<br>
 ### Configuration profiles download
 - Apple developer signed profile [download](https://github.takahashi65.info/lib_config/cellular.adguarddoh.mobileconfig).<br>
 ### Key payload
