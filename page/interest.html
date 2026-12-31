@@ -21,18 +21,18 @@
 			@media all{
 				:root{
 					--Background:#323B44;--Text:#E6EDF5;
-					--Orange:#FFC27A;--Blue:#8FD3EC;--Green:#48C3B6;--Link:#62B0D7;
+					--Orange:#FFC27A;--Blue:#8FD3EC;--Green:#A4EAE2;--Link:#62B0D7;
 					--Error:#FF7B72;--LightGray:#D3D3D3;--DarkGray:#444444;--Dark:#222222;}
-				*{box-sizing:border-box;}
+				*{box-sizing:border-box;user-select:none;-webkit-touch-callout:none;}
 				/* Main */
 				html{background:var(--Background);color:var(--Text);font-family:sans-serif;font-size:100%;}
 				body{margin:0;padding:2rem 0;}
 				/* Background Image: #222222 filter (15%) over the blurred image */
 				body::before{content:"";position:fixed;inset:-2rem;z-index:-1;pointer-events:none;
 				background:linear-gradient(rgba(34,34,34,0.15), rgba(34,34,34,0.15)),url("https://github.takahashi65.info/lib_img/github_interest_meme.webp")no-repeat center center / cover;
-				filter:blur(0.75rem);}
+				filter:blur(1.25rem);}
 				.calculator{display:grid;width:95%;margin:0 auto;grid-template-columns:100%;grid-auto-rows:minmax(3rem, auto);row-gap:0.25rem;}
-				.banner{margin:0;padding:2rem;font-size:1rem;font-weight:700;text-align:center;}
+				.banner{margin:0;padding:2rem;font-size:1.25rem;font-weight:700;text-align:center;}
 				.cell{display:flex;align-items:center;justify-content:center;min-width:0;text-align:center;}
 				.orange{color:var(--Orange);font-weight:800;}
 				.blue{color:var(--Blue);font-weight:800;}
@@ -44,7 +44,7 @@
 				button{width:100%;height:3rem;padding:0.3rem;border:0;border-radius:0.313rem;background-color:var(--LightGray);color:var(--Dark);font:inherit;font-size:0.875rem;font-weight:600;cursor:pointer;transition:background-color 0.2s, color 0.2s;}
 				button:hover, button:active{background-color:var(--DarkGray);color:#FFFFFF;font-weight:700;}
 				button:focus-visible, a:focus-visible{outline:0.125rem solid var(--Link);outline-offset:0.125rem;font-weight:700;}				
-				.footer{padding:1rem;font-size:0.8rem;font-weight:bold;text-align:center;}
+				.footer{padding:1rem;font-size:1rem;font-weight:bold;text-align:center;}
 				.footer a{color:var(--Link);text-decoration:none;}}
 			@media (min-width:720px){
 				.calculator{grid-template-columns:repeat(4, calc(100% * 23 / 95));grid-template-rows:repeat(6, minmax(3rem, auto));grid-auto-flow:column;justify-content:space-between;}
@@ -88,11 +88,11 @@
 				<!-- Column 3 -->
 				<div class="cell green"><label for="fdrate">Interest Rate (%)</label></div>
 				<div class="cell"><input type="text" id="fdrate" name="fdrate"></div>
-				<div class="cell"><button type="button" name="btrate">% Calculate</button></div>
+				<div class="cell"><button type="button" name="btrate">Rate Calculate</button></div>
 				<div class="cell"></div>
 				<div class="cell green"><output id="fdstatus" name="fdstatus">Input at least 3 values</output></div>
 				<!-- Column 4 -->
-				<div class="cell green"><label for="fdtotal">Accumulated Amount</label></div>
+				<div class="cell green"><label for="fdtotal">Accumulated</label></div>
 				<div class="cell"><input type="text" inputmode="decimal" id="fdtotal" name="fdtotal"></div>
 				<div class="cell"><button type="button" name="bttotal">Amount Calculate</button></div>
 				<div class="cell"></div>
@@ -101,7 +101,7 @@
 			<br>
 			<!-- footer -->
 			<div class="footer">
-				地道に稼ぐのって、バカバカしいでしょ
+				地道に稼ぐのって、バカバカしいでしょ?
 			</div>
 		</form>
 	</body>

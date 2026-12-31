@@ -6,10 +6,10 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta http-equiv="Cache-Control" content="max-age=86400"/>
         <!-- Favicon -->
-        <link rel="icon" type="image/png" href="https://github.takahashi65.info/favicon.png" sizes="256x256" />
-        <link rel="mask-icon" type="image/svg" href="https://github.takahashi65.info/favicon.svg" color="#000000" />
-        <link rel="alternate icon" type="image/x-icon" href="https://github.takahashi65.info/favicon.ico" sizes="256x256" />
-        <link rel="apple-touch-icon" type="image/png" href="https://github.takahashi65.info/apple-touch-icon.png" sizes="180x180" />
+        <link rel="icon" type="image/png" href="/favicon.png" sizes="256x256" />
+        <link rel="mask-icon" type="image/svg+xml" href="/favicon.svg" color="#000000" />
+        <link rel="alternate icon" type="image/x-icon" href="/favicon.ico" sizes="256x256" />
+        <link rel="apple-touch-icon" type="image/png" href="/apple-touch-icon.png" sizes="180x180" />
         <!-- Title -->
         <title>Contributions calendar on GitHub</title>
         <!-- Style -->
@@ -60,11 +60,185 @@
     </head>
     <body>
         <div class="calendar">
-            <br>
-            <script src="https://unpkg.com/github-calendar@latest/dist/github-calendar.min.js"></script>
-            <script>
-                GitHubCalendar(".calendar", "Suzhou65");
-            </script>
+            <p>Loading…</p>
         </div>
+        <script>
+            "use strict";
+            // Config
+            const CalendarConfig = {
+                UserName: "Suzhou65",
+                ApiUrl: "https://github-contributions-api.jogruber.de/v4/",
+                CacheMinutes: 60,
+                TimeoutSeconds: 15,
+                CellSize: 11,
+                CellGap: 3
+            };
+            const DayLength = 24 * 60 * 60 * 1000;
+            function CreateNode(TagName, ClassName, TextValue) {
+                const NodeItem = document.createElement(TagName);
+                if (ClassName) NodeItem.className = ClassName;
+                if (TextValue !== undefined) NodeItem.textContent = TextValue;
+                return NodeItem;
+            }
+            function CreateSvgNode(TagName, AttributeList) {
+                const NodeItem = document.createElementNS("http://www.w3.org/2000/svg", TagName);
+                for (const [AttributeName, AttributeValue] of Object.entries(AttributeList)) {
+                    NodeItem.setAttribute(AttributeName, AttributeValue);
+                }
+                return NodeItem;
+            }
+            function ParseDate(DateText) {
+                return new Date(DateText + "T00:00:00Z");
+            }
+            function FormatDate(DateText, ShowYear) {
+                const FormatOption = {month: ShowYear ? "short" : "long", day: "numeric", timeZone: "UTC"};
+                if (ShowYear) FormatOption.year = "numeric";
+                return ParseDate(DateText).toLocaleDateString("en-US", FormatOption);
+            }
+            function FormatUnit(CountValue, UnitName) {
+                return CountValue + " " + UnitName + (CountValue === 1 ? "" : "s");
+            }
+            function ReadCache(CacheKey) {
+                try {
+                    return JSON.parse(localStorage.getItem(CacheKey));
+                } catch (CacheError) {
+                    return null;
+                }
+            }
+            function WriteCache(CacheKey, DayList) {
+                try {
+                    localStorage.setItem(CacheKey, JSON.stringify({SavedTime: Date.now(), DayList: DayList}));
+                } catch (CacheError) {
+                    console.warn("Calendar cache unavailable", CacheError);
+                }
+            }
+            async function FetchContributions(UserName) {
+                const CacheKey = "ContributionCalendar." + UserName;
+                const CacheData = ReadCache(CacheKey);
+                if (CacheData && Date.now() - CacheData.SavedTime < CalendarConfig.CacheMinutes * 60 * 1000) {
+                    return CacheData.DayList;
+                }
+                const AbortHandler = new AbortController();
+                const TimeoutHandler = setTimeout(() => AbortHandler.abort(), CalendarConfig.TimeoutSeconds * 1000);
+                try {
+                    const RequestUrl = CalendarConfig.ApiUrl + encodeURIComponent(UserName) + "?y=last";
+                    const ResponseData = await fetch(RequestUrl, {signal: AbortHandler.signal});
+                    if (!ResponseData.ok) throw new Error("HTTP " + ResponseData.status);
+                    const DayList = (await ResponseData.json()).contributions;
+                    if (!Array.isArray(DayList) || DayList.length === 0) throw new Error("Unexpected response");
+                    DayList.sort((DayBefore, DayAfter) => DayBefore.date.localeCompare(DayAfter.date));
+                    WriteCache(CacheKey, DayList);
+                    return DayList;
+                } catch (FetchError) {
+                    if (CacheData) return CacheData.DayList;
+                    throw FetchError;
+                } finally {
+                    clearTimeout(TimeoutHandler);
+                }
+            }
+            function CalculateStats(DayList) {
+                const StatsData = {TotalCount: 0, LongestStreak: [], CurrentStreak: [], LastDate: null};
+                let StreakList = [];
+                DayList.forEach((DayItem, DayIndex) => {
+                    StatsData.TotalCount += DayItem.count;
+                    if (DayItem.count > 0) {
+                        StreakList.push(DayItem.date);
+                        StatsData.LastDate = DayItem.date;
+                        if (StreakList.length > StatsData.LongestStreak.length) StatsData.LongestStreak = [...StreakList];
+                    } else if (DayIndex < DayList.length - 1) {
+                        // 最後一天尚未結束，沒有貢獻不視為中斷
+                        StreakList = [];
+                    }
+                });
+                StatsData.CurrentStreak = StreakList;
+                return StatsData;
+            }
+            function RenderGraph(DayList) {
+                const CellPitch = CalendarConfig.CellSize + CalendarConfig.CellGap;
+                const FirstDate = ParseDate(DayList[0].date);
+                const FirstWeekday = FirstDate.getUTCDay();
+                const FindOffset = DayItem => Math.round((ParseDate(DayItem.date) - FirstDate) / DayLength) + FirstWeekday;
+                const WeekCount = Math.floor(FindOffset(DayList[DayList.length - 1]) / 7) + 1;
+                const GraphNode = CreateSvgNode("svg", {
+                    width: WeekCount * CellPitch - CalendarConfig.CellGap,
+                    height: 7 * CellPitch - CalendarConfig.CellGap,
+                    role: "img",
+                    "aria-label": "GitHub contributions in the last year"
+                });
+                for (const DayItem of DayList) {
+                    const DayOffset = FindOffset(DayItem);
+                    const CellNode = CreateSvgNode("rect", {
+                        class: "ContributionCalendar-day",
+                        x: Math.floor(DayOffset / 7) * CellPitch,
+                        y: (DayOffset % 7) * CellPitch,
+                        width: CalendarConfig.CellSize,
+                        height: CalendarConfig.CellSize,
+                        rx: 2,
+                        "data-date": DayItem.date,
+                        "data-level": DayItem.level
+                    });
+                    const TitleNode = CreateSvgNode("title", {});
+                    TitleNode.textContent = FormatUnit(DayItem.count, "contribution") + " on " + FormatDate(DayItem.date, true);
+                    CellNode.appendChild(TitleNode);
+                    GraphNode.appendChild(CellNode);
+                }
+                const GraphFrame = CreateNode("div", "calendar-graph");
+                GraphFrame.appendChild(GraphNode);
+                return GraphFrame;
+            }
+            function RenderLegend() {
+                const FooterNode = CreateNode("div", "contrib-footer");
+                const LegendNode = CreateNode("div", "contrib-legend", "Less ");
+                const LegendList = CreateNode("ul", "legend");
+                for (let LevelIndex = 0; LevelIndex <= 4; LevelIndex++) {
+                    const LevelName = LevelIndex === 0 ? "" : "-L" + LevelIndex;
+                    const LegendItem = CreateNode("li");
+                    LegendItem.style.backgroundColor = "var(--color-calendar-graph-day" + LevelName + "-bg)";
+                    LegendItem.style.marginRight = "3px";
+                    LegendList.appendChild(LegendItem);
+                }
+                LegendNode.append(LegendList, " More");
+                FooterNode.style.textAlign = "right";
+                FooterNode.appendChild(LegendNode);
+                return FooterNode;
+            }
+            function RenderColumn(TitleText, NumberText, DetailText, ExtraClass) {
+                const ColumnNode = CreateNode("div", "contrib-column table-column" + (ExtraClass ? " " + ExtraClass : ""));
+                ColumnNode.append(
+                    CreateNode("span", "text-muted", TitleText),
+                    CreateNode("span", "contrib-number", NumberText),
+                    CreateNode("span", "text-muted", DetailText)
+                );
+                return ColumnNode;
+            }
+
+            function DescribeStreak(StreakList, LastDate) {
+                if (StreakList.length > 0) {
+                    return FormatDate(StreakList[0], false) + " – " + FormatDate(StreakList[StreakList.length - 1], false);
+                }
+                return LastDate ? "Last contributed on " + FormatDate(LastDate, false) : "No contributions";
+            }
+            // MP
+            async function RenderCalendar(ContainerSelector, UserName) {
+                const ContainerNode = document.querySelector(ContainerSelector);
+                try {
+                    const DayList = await FetchContributions(UserName);
+                    const StatsData = CalculateStats(DayList);
+                    const RangeText = FormatDate(DayList[0].date, true) + " – " + FormatDate(DayList[DayList.length - 1].date, true);
+                    ContainerNode.replaceChildren(
+                        CreateNode("br"),
+                        RenderGraph(DayList),
+                        RenderLegend(),
+                        RenderColumn("Contributions in the last year", StatsData.TotalCount + " total", RangeText, "contrib-column-first"),
+                        RenderColumn("Longest streak", FormatUnit(StatsData.LongestStreak.length, "day"), DescribeStreak(StatsData.LongestStreak, StatsData.LastDate)),
+                        RenderColumn("Current streak", FormatUnit(StatsData.CurrentStreak.length, "day"), DescribeStreak(StatsData.CurrentStreak, StatsData.LastDate))
+                    );
+                } catch (RenderError) {
+                    console.error(RenderError);
+                    ContainerNode.replaceChildren(CreateNode("p", "", "Unable to load contributions."));
+                }
+            }
+            RenderCalendar(".calendar", CalendarConfig.UserName);
+        </script>
     </body>
 </html>
